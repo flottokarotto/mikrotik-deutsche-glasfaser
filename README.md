@@ -27,17 +27,16 @@ Deutsche Glasfaser ONT
 |---------|---------|
 | **Gastnetz** | Eigene Bridge auf ether5, komplett isoliert vom LAN, kein PoE |
 | **DNS-over-HTTPS** | Cloudflare (1.1.1.1) mit Zertifikatspruefung |
-| **SQM** | fq_codel auf 285/285 Mbit/s (Bufferbloat-Kontrolle) |
+| **SQM** | fq_codel auf 145/295 Mbit/s (Bufferbloat-Kontrolle) |
 | **IGMP Snooping** | Multicast-Querier + IGMP Proxy (IPTV, Chromecast, Sonos) |
 | **mDNS** | AirPlay, Chromecast, Drucker-Discovery im LAN |
-| **UPnP** | Fuer Gaming und Streaming |
 | **NTP Server** | Zeitserver fuer alle LAN-Geraete |
 | **DHCP-to-DNS** | Geraete automatisch als `<hostname>.lan` erreichbar (Lease-Script direkt im DHCP-Server) |
-| **IPv6** | SLAAC + ULA-Adressen + NAT Masquerade (DG liefert kein Prefix Delegation) |
+| **IPv6** | SLAAC + ULA-Adressen + RDNSS (Router als DNS) + NAT Masquerade (DG liefert kein Prefix Delegation) |
 | **VPN** | MikroTik Back-to-Home VPN (WireGuard, umgeht CGNAT) |
 | **DynDNS** | MikroTik Cloud (ip cloud) |
-| **Auto-Update** | Long-term Channel, taeglich 4 Uhr (nur Security/Bugfixes) |
-| **Sicherheit** | Telnet/FTP/API deaktiviert, SSH+Winbox nur aus LAN/VPN |
+| **Auto-Update** | Stable Channel, taeglich 4 Uhr |
+| **Sicherheit** | Telnet/FTP/HTTP/API/UPnP deaktiviert, SSH+Winbox nur aus LAN/VPN |
 
 ## Deutsche Glasfaser Besonderheiten
 

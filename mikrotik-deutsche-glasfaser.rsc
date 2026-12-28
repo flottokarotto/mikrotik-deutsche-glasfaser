@@ -15,8 +15,8 @@
 #   - DHCP-to-DNS (Geraete als <hostname>.lan erreichbar)
 #   - SQM/fq_codel Bufferbloat-Kontrolle
 #   - IGMP Snooping + Multicast Proxy
-#   - UPnP, mDNS
-#   - IPv6 mit ULA + NAT Masquerade
+#   - mDNS
+#   - IPv6 mit ULA, RDNSS (Router als DNS) + NAT Masquerade
 #   - Gastnetz komplett isoliert
 #   - Gehaertete Services
 #
@@ -40,10 +40,6 @@ add comment=defconf name=WAN
 add comment=defconf name=LAN
 add comment=Gastnetz name=GUEST
 
-# ---- DNS Forwarders ----
-/ip dns forwarders
-add dns-servers=1.1.1.1 doh-servers=https://security.cloudflare-dns.com/dns-query name=\
-    https://security.cloudflare-dns.com/dns-query
 /ip pool
 add name=default-dhcp ranges=192.168.88.10-192.168.88.254
 add name=dhcp ranges=192.168.42.20-192.168.42.200
@@ -67,24 +63,7 @@ add address-pool=dhcp interface=bridge lease-script=":if (\$leaseBound = 1) do={
     \n    }\
     \n  }" lease-time=12h name=defconf
 add address-pool=default-dhcp comment="Gastnetz DHCP" interface=bridge-guest \
-    lease-script=":if (\$leaseBound = 1) do={\
-    \n    :if ([:len \$\"lease-hostname\"] > 0) do={\
-    \n      :local fqdn (\$\"lease-hostname\" . \".lan\")\
-    \n      :do {/ip dns static remove [find name=\$fqdn comment=\"DHCP auto\"]} on-error=\
-    {}\
-    \n      /ip dns static add name=\$fqdn address=\$leaseActIP ttl=00:15:00 comment=\"DHC\
-    P auto\"\
-    \n    }\
-    \n  } else={\
-    \n    :if ([:len \$\"lease-hostname\"] > 0) do={\
-    \n      :local fqdn (\$\"lease-hostname\" . \".lan\")\
-    \n      :do {/ip dns static remove [find name=\$fqdn comment=\"DHCP auto\"]} on-error=\
-    {}\
-    \n    }\
-    \n  }\
-    \n" lease-time=1h name=dhcp-guest
-/ppp profile
-set *FFFFFFFE local-address=192.168.89.1 remote-address=vpn
+    lease-time=1h name=dhcp-guest
 
 # ---- Queue Types + SQM ----
 /queue type
@@ -96,7 +75,7 @@ add bucket-size=0.01/0.01 comment="SQM Bufferbloat-Kontrolle (DG 300 Mbit/s)" ma
 
 # ---- Disk/SMB ----
 /disk settings
-set auto-media-interface=bridge auto-media-sharing=yes auto-smb-sharing=yes
+set auto-media-sharing=no auto-smb-sharing=no
 
 # ---- Bridge Ports ----
 /interface bridge port
@@ -111,12 +90,11 @@ set discover-interface-list=LAN
 # ---- IPv6 Settings ----
 /ipv6 settings
 set accept-redirects=no accept-router-advertisements=yes
-/interface l2tp-server server
-set use-ipsec=yes
 
 # ---- Interface List Members ----
 /interface list member
 add comment=defconf interface=bridge list=LAN
+add comment="WireGuard VPN" interface=wireguard-vpn list=LAN
 add interface=ether1 list=WAN
 add interface=bridge-guest list=GUEST
 /ip address
@@ -140,15 +118,15 @@ add allow-reconfigure=yes default-route-tables=main interface=ether1 name=ether1
 add address=192.168.42.0/24 dns-server=192.168.42.1 domain=lan gateway=192.168.42.1 \
     netmask=24 ntp-server=192.168.42.1
 add address=192.168.88.0/24 comment=Gastnetz dns-server=192.168.88.1 gateway=192.168.88.1 \
-    netmask=24 ntp-server=192.168.42.1
+    netmask=24 ntp-server=192.168.88.1
 /ip dns
 set allow-remote-requests=yes cache-max-ttl=1d cache-size=81920KiB mdns-repeat-ifaces=\
-    bridge servers=1.1.1.1 use-doh-server=https://cloudflare-dns.com/dns-query \
+    bridge servers=1.1.1.1,1.0.0.1 use-doh-server=https://cloudflare-dns.com/dns-query \
     verify-doh-cert=yes
 
 # ---- DNS Adlist ----
 /ip dns adlist
-add ssl-verify=no url=https://small.oisd.nl
+add ssl-verify=yes url=https://small.oisd.nl
 
 # ---- DNS Static ----
 /ip dns static
@@ -185,22 +163,25 @@ add action=drop chain=forward comment="defconf: drop invalid" connection-state=i
 add action=drop chain=forward comment="defconf: drop all from WAN not DSTNATed" \
     connection-nat-state=!dstnat connection-state=new in-interface-list=WAN
 add action=accept chain=input comment="allow WireGuard" dst-port=443 protocol=udp
-add action=accept chain=input comment="Gastnetz: DNS erlauben" dst-port=53 protocol=udp \
-    src-address=192.168.88.0/24
-add action=accept chain=input comment="Gastnetz: DHCP erlauben" dst-port=67 protocol=udp \
-    src-address=192.168.88.0/24
-add action=drop chain=input comment="Gastnetz: Router-Zugriff blockieren" src-address=\
-    192.168.88.0/24
+add action=accept chain=input comment="Gastnetz: DNS erlauben (UDP)" dst-port=53 \
+    in-interface-list=GUEST protocol=udp
+add action=accept chain=input comment="Gastnetz: DNS erlauben (TCP)" dst-port=53 \
+    in-interface-list=GUEST protocol=tcp
+add action=accept chain=input comment="Gastnetz: DHCP erlauben" dst-port=67 \
+    in-interface-list=GUEST protocol=udp
+add action=accept chain=input comment="Gastnetz: NTP erlauben" dst-port=123 \
+    in-interface-list=GUEST protocol=udp
+add action=drop chain=input comment="Gastnetz: Router-Zugriff blockieren" \
+    in-interface-list=GUEST
 add action=accept chain=input comment="allow IGMP" protocol=igmp
 add action=drop chain=input comment="defconf: drop all not coming from LAN" \
     in-interface-list=!LAN
-add action=drop chain=forward comment="Gastnetz: LAN-Zugriff blockieren" dst-address=\
-    192.168.42.0/24 src-address=192.168.88.0/24
-add action=drop chain=forward comment="Gastnetz: VPN-Zugriff blockieren" dst-address=\
-    192.168.89.0/24 src-address=192.168.88.0/24
-add action=accept chain=forward comment="Gastnetz: Internet erlauben" src-address=\
-    192.168.88.0/24
-add action=accept chain=forward comment="allow Multicast" dst-address=224.0.0.0/4
+add action=accept chain=forward comment="Gastnetz: nur Internet erlauben" \
+    in-interface-list=GUEST out-interface-list=WAN
+add action=drop chain=forward comment="Gastnetz: restlichen Traffic blockieren" \
+    in-interface-list=GUEST
+add action=accept chain=forward comment="allow Multicast (LAN)" dst-address=224.0.0.0/4 \
+    in-interface-list=LAN
 
 # ---- IPv4 NAT ----
 /ip firewall nat
@@ -214,17 +195,14 @@ add action=masquerade chain=srcnat comment="masq. vpn traffic" src-address=\
 set ftp disabled=yes
 set ssh address=192.168.42.0/24,192.168.89.0/24
 set telnet disabled=yes
-set www address=192.168.42.0/24,192.168.89.0/24
+set www disabled=yes
 set winbox address=192.168.42.0/24,192.168.89.0/24
 set api disabled=yes
 set api-ssl disabled=yes
 
 # ---- UPnP ----
 /ip upnp
-set enabled=yes
-/ip upnp interfaces
-add interface=bridge type=internal
-add interface=ether1 type=external
+set enabled=no
 
 # ---- IPv6 Adressen ----
 /ipv6 address
@@ -282,10 +260,14 @@ add action=drop chain=forward comment="defconf: drop packets with bad src ipv6" 
     src-address-list=bad_ipv6
 add action=drop chain=forward comment="defconf: drop packets with bad dst ipv6" \
     dst-address-list=bad_ipv6
+add action=drop chain=forward comment="Gastnetz: nur WAN erlauben (IPv6)" \
+    in-interface-list=GUEST out-interface-list=!WAN
 add action=drop chain=forward comment="defconf: rfc4890 drop hop-limit=1" hop-limit=\
     equal:1 protocol=icmpv6
 add action=accept chain=forward comment="defconf: accept ICMPv6" protocol=icmpv6
 add action=accept chain=forward comment="defconf: accept HIP" protocol=139
+add action=accept chain=forward comment="Gastnetz: IPv6 Internet erlauben" \
+    in-interface-list=GUEST out-interface-list=WAN
 add action=drop chain=forward comment="defconf: drop everything else not coming from LAN" \
     in-interface-list=!LAN
 
