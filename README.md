@@ -66,20 +66,9 @@ Deutsche Glasfaser ONT
 /import file-name=mikrotik-deutsche-glasfaser.rsc
 ```
 
-### 4. CA-Zertifikate importieren (fuer DoH)
+> **Hinweis zu CA-Zertifikaten (DoH & Adlists):** Ab **RouterOS 7.21+** ist der eingebaute Root-CA-Store (`builtin-trust-store=default`) bereits aktiv — ein manueller Import von `cacert.pem` ist nicht mehr noetig. Unter **RouterOS 7.19–7.20** reicht einmalig `/certificate/settings/set builtin-trust-anchors=trusted`. Nur auf aelteren Versionen (**< 7.19**) muss `cacert.pem` manuell geladen und importiert werden.
 
-```routeros
-# Device-Mode: fetch muss aktiviert sein
-/system device-mode set fetch=yes
-# (Reset-Knopf kurz druecken, Router startet neu)
-
-# Danach:
-/ip dns set use-doh-server="" servers=185.22.44.50
-/tool fetch url=https://curl.se/ca/cacert.pem mode=https dst-path=cacert.pem
-/certificate import file-name=cacert.pem passphrase=""
-```
-
-### 5. Back-to-Home VPN aktivieren
+### 4. Back-to-Home VPN aktivieren
 
 ```routeros
 /ip cloud set back-to-home-vpn=enabled ddns-enabled=yes
@@ -87,7 +76,7 @@ Deutsche Glasfaser ONT
 
 QR-Code fuer die WireGuard App wird automatisch generiert.
 
-### 6. Pruefen
+### 5. Pruefen
 
 ```routeros
 :put [:resolve google.com]
