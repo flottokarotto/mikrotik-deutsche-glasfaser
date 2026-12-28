@@ -14,8 +14,8 @@
 #   - DNS-over-HTTPS (Cloudflare)
 #   - DHCP-to-DNS (Geraete als <hostname>.lan erreichbar)
 #   - SQM/fq_codel Bufferbloat-Kontrolle
-#   - IGMP Snooping + Multicast Proxy
-#   - mDNS
+#   - Multicast Proxy (IGMP Snooping optional fuer Multicast-IPTV)
+#   - mDNS/Bonjour nativ im LAN
 #   - IPv6 mit ULA, RDNSS (Router als DNS) + NAT Masquerade
 #   - Gastnetz komplett isoliert
 #   - Gehaertete Services
@@ -24,9 +24,9 @@
 # ============================================================================
 
 # ---- Bridge + Gastnetz ----
+# Hinweis: igmp-snooping=yes multicast-querier=yes nur bei echtem Multicast-IPTV aktivieren
 /interface bridge
-add admin-mac=XX:XX:XX:XX:XX:XX auto-mac=no comment=defconf igmp-snooping=yes \
-    multicast-querier=yes name=bridge
+add admin-mac=XX:XX:XX:XX:XX:XX auto-mac=no comment=defconf name=bridge
 add comment=Gastnetz name=bridge-guest
 /interface ethernet
 set [ find default-name=ether5 ] poe-out=off
@@ -119,9 +119,10 @@ add address=192.168.42.0/24 dns-server=192.168.42.1 domain=lan gateway=192.168.4
     netmask=24 ntp-server=192.168.42.1
 add address=192.168.88.0/24 comment=Gastnetz dns-server=192.168.88.1 gateway=192.168.88.1 \
     netmask=24 ntp-server=192.168.88.1
+# Hinweis: mdns-repeat-ifaces nur setzen, wenn mDNS zwischen mehreren VLANs/Bridges weitergeleitet werden soll
 /ip dns
-set allow-remote-requests=yes cache-max-ttl=1d cache-size=81920KiB mdns-repeat-ifaces=\
-    bridge servers=1.1.1.1,1.0.0.1 use-doh-server=https://cloudflare-dns.com/dns-query \
+set allow-remote-requests=yes cache-max-ttl=1d cache-size=81920KiB servers=\
+    1.1.1.1,1.0.0.1 use-doh-server=https://cloudflare-dns.com/dns-query \
     verify-doh-cert=yes
 
 # ---- DNS Adlist ----

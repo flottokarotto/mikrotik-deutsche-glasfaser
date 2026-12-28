@@ -28,8 +28,8 @@ Deutsche Glasfaser ONT
 | **Gastnetz** | Eigene Bridge auf ether5, komplett isoliert vom LAN, kein PoE |
 | **DNS-over-HTTPS** | Cloudflare (1.1.1.1) mit Zertifikatspruefung |
 | **SQM** | fq_codel auf 145/295 Mbit/s (Bufferbloat-Kontrolle) |
-| **IGMP Snooping** | Multicast-Querier + IGMP Proxy (IPTV, Chromecast, Sonos) |
-| **mDNS** | AirPlay, Chromecast, Drucker-Discovery im LAN |
+| **Multicast / IPTV** | IGMP Proxy aktiv; IGMP Snooping aus fuer stabiles Bonjour/AirPlay (bei Multicast-IPTV optional aktivierbar) |
+| **mDNS / Bonjour** | AirPlay, Chromecast, Drucker-Discovery nativ im LAN (`mdns-repeat-ifaces` nur bei Multi-VLAN noetig) |
 | **NTP Server** | Zeitserver fuer alle LAN-Geraete |
 | **DHCP-to-DNS** | Geraete automatisch als `<hostname>.lan` erreichbar (Lease-Script direkt im DHCP-Server) |
 | **IPv6** | SLAAC + ULA-Adressen + RDNSS (Router als DNS) + NAT Masquerade (DG liefert kein Prefix Delegation) |
